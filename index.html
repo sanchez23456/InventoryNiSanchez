@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ledger — ATM &amp; Cash Inventory</title>
+<style>
+  :root{
+    --ink:#10231c;
+    --paper:#f3efe4;
+    --vault:#173f33;
+    --vault-dark:#0e2922;
+    --brass:#b8923f;
+    --brass-light:#e3c372;
+    --line:#cdc4ac;
+    --danger:#8a2e2e;
+    --mono: 'Courier New', ui-monospace, monospace;
+  }
+
+  *{box-sizing:border-box;}
+
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--paper);
+    font-family: Georgia, 'Times New Roman', serif;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px;
+  }
+
+  .machine{
+    width:100%;
+    max-width:440px;
+    background:linear-gradient(180deg, var(--vault) 0%, var(--vault-dark) 100%);
+    border-radius:18px;
+    padding:28px 26px 32px;
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(184,146,63,0.25);
+    position:relative;
+  }
+
+  .machine::before{
+    content:"";
+    position:absolute;
+    inset:10px;
+    border:1px solid rgba(227,195,114,0.18);
+    border-radius:12px;
+    pointer-events:none;
+  }
+
+  .brand{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom:18px;
+  }
+
+  .brand h1{
+    font-size:1.5rem;
+    letter-spacing:0.04em;
+    margin:0;
+    color:var(--brass-light);
+    font-weight:700;
+  }
+
+  .brand .tag{
+    font-family:var(--mono);
+    font-size:0.65rem;
+    letter-spacing:0.12em;
+    color:rgba(243,239,228,0.55);
+    text-transform:uppercase;
+  }
+
+  .screen{
+    background:var(--paper);
+    color:var(--vault-dark);
+    border-radius:8px;
+    padding:18px 18px 16px;
+    box-shadow: inset 0 0 0 1px rgba(16,35,28,0.08), 0 2px 0 rgba(0,0,0,0.2);
+    min-height:118px;
+    position:relative;
+    overflow:hidden;
+  }
+
+  .screen .label{
+    font-family:var(--mono);
+    font-size:0.68rem;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:#6b6450;
+  }
+
+  .screen .balance{
+    font-family:var(--mono);
+    font-size:2.1rem;
+    font-weight:700;
+    margin:4px 0 8px;
+    letter-spacing:0.01em;
+  }
+
+  .screen .feed{
+    font-family:var(--mono);
+    font-size:0.78rem;
+    color:#3b4f44;
+    min-height:18px;
+    border-top:1px dashed var(--line);
+    padding-top:8px;
+    line-height:1.4;
+  }
+
+  .feed.err{ color:var(--danger); }
+
+  .account-row{
+    display:flex;
+    gap:8px;
+    margin-top:14px;
+  }
+
+  .account-row input{
+    flex:1;
+    font-family:var(--mono);
+    font-size:0.85rem;
+    padding:9px 10px;
+    border-radius:6px;
+    border:1px solid rgba(227,195,114,0.3);
+    background:rgba(243,239,228,0.06);
+    color:var(--paper);
+  }
+
+  .account-row input::placeholder{ color:rgba(243,239,228,0.4); }
+  .account-row input:focus{ outline:2px solid var(--brass-light); outline-offset:1px; }
+
+  .keypad{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    margin-top:16px;
+  }
+
+  .keypad button{
+    font-family:var(--mono);
+    font-size:0.78rem;
+    letter-spacing:0.04em;
+    text-transform:uppercase;
+    padding:13px 8px;
+    border-radius:8px;
+    border:1px solid rgba(227,195,114,0.25);
+    background:rgba(243,239,228,0.05);
+    color:var(--brass-light);
+    cursor:pointer;
+    transition:background 0.15s ease, transform 0.05s ease;
+  }
+
+  .keypad button:hover{ background:rgba(227,195,114,0.15); }
+  .keypad button:active{ transform:scale(0.97); }
+  .keypad button:focus-visible{ outline:2px solid var(--brass-light); outline-offset:2px; }
+
+  .amount-row{
+    display:flex;
+    gap:8px;
+    margin-top:10px;
+  }
+
+  .amount-row input{
+    flex:1;
+    font-family:var(--mono);
+    font-size:1rem;
+    padding:10px 10px;
+    border-radius:6px;
+    border:1px solid rgba(227,195,114,0.3);
+    background:rgba(243,239,228,0.06);
+    color:var(--paper);
+  }
+
+  .amount-row input::placeholder{ color:rgba(243,239,228,0.4); }
+
+  .primary-actions{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    margin-top:10px;
+  }
+
+  .btn{
+    font-family:var(--mono);
+    font-size:0.82rem;
+    letter-spacing:0.04em;
+    text-transform:uppercase;
+    padding:12px 10px;
+    border-radius:8px;
+    border:none;
+    cursor:pointer;
+    transition:filter 0.15s ease, transform 0.05s ease;
+  }
+
+  .btn:active{ transform:scale(0.97); }
+  .btn:focus-visible{ outline:2px solid var(--brass-light); outline-offset:2px; }
+
+  .btn-deposit{ background:var(--brass); color:var(--vault-dark); }
+  .btn-deposit:hover{ filter:brightness(1.1); }
+
+  .btn-withdraw{ background:transparent; color:var(--brass-light); border:1px solid var(--brass); }
+  .btn-withdraw:hover{ background:rgba(184,146,63,0.15); }
+
+  .ledger-toggle{
+    width:100%;
+    margin-top:14px;
+    background:none;
+    border:none;
+    color:rgba(243,239,228,0.55);
+    font-family:var(--mono);
+    font-size:0.68rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    text-align:center;
+    cursor:pointer;
+    padding:6px;
+  }
+  .ledger-toggle:hover{ color:var(--brass-light); }
+
+  .ledger{
+    margin-top:6px;
+    max-height:160px;
+    overflow-y:auto;
+    border-top:1px solid rgba(227,195,114,0.15);
+    padding-top:8px;
+    display:none;
+  }
+  .ledger.open{ display:block; }
+
+  .ledger-row{
+    display:flex;
+    justify-content:space-between;
+    font-family:var(--mono);
+    font-size:0.72rem;
+    color:rgba(243,239,228,0.75);
+    padding:5px 2px;
+    border-bottom:1px dashed rgba(227,195,114,0.1);
+  }
+
+  .ledger-row .neg{ color:#e0a3a3; }
+  .ledger-row .pos{ color:#9fdcb8; }
+
+  .sync-status{
+    margin-top:10px;
+    font-family:var(--mono);
+    font-size:0.62rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:rgba(243,239,228,0.4);
+    text-align:center;
+  }
+
+  .sync-status.syncing{ color:var(--brass-light); }
+  .sync-status.fail{ color:#e0a3a3; }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ transition:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<main class="machine">
+  <div class="brand">
+    <h1>LEDGER</h1>
+    <span class="tag">Cash Inventory Unit</span>
+  </div>
+
+  <section class="screen">
+    <div class="label">Available balance</div>
+    <div class="balance" id="balanceDisplay">$0.00</div>
+    <div class="feed" id="feed">Insert account name to begin.</div>
+  </section>
+
+  <div class="account-row">
+    <input type="text" id="accountInput" placeholder="Account name" autocomplete="off">
+  </div>
+
+  <div class="amount-row">
+    <input type="number" id="amountInput" placeholder="0.00" min="0" step="0.01" inputmode="decimal">
+  </div>
+
+  <div class="primary-actions">
+    <button class="btn btn-deposit" id="depositBtn">Deposit</button>
+    <button class="btn btn-withdraw" id="withdrawBtn">Withdraw</button>
+  </div>
+
+  <div class="keypad">
+    <button data-amt="20">+ $20</button>
+    <button data-amt="50">+ $50</button>
+    <button data-amt="100">+ $100</button>
+    <button id="clearBtn">Clear</button>
+  </div>
+
+  <button class="ledger-toggle" id="ledgerToggle">▾ Show transaction history</button>
+  <div class="ledger" id="ledger"></div>
+
+  <div class="sync-status" id="syncStatus">Not yet connected to sheet</div>
+</main>
+
+<script>
+(function () {
+  // ---- Configuration -----------------------------------------------
+  // Paste the Web App URL you get from Google Apps Script (Deploy > Web app)
+  const scriptURL = 'https://script.google.com/macros/s/AKfycbwm_BNbrbij1TMKyPKCI0O_jB_b2_YKeu7IFFD08h4Z-jtwvFFIxzdtaIhKxU1SeHUE/exec';
+
+  // ---- State ---------------------------------------------------------
+  // Each account is tracked in-memory as { balance, history: [] }
+  const accounts = {};
+  let currentAccount = null;
+
+  // ---- DOM references --------------------------------------------------
+  const balanceDisplay = document.getElementById('balanceDisplay');
+  const feed            = document.getElementById('feed');
+  const accountInput    = document.getElementById('accountInput');
+  const amountInput     = document.getElementById('amountInput');
+  const depositBtn      = document.getElementById('depositBtn');
+  const withdrawBtn     = document.getElementById('withdrawBtn');
+  const clearBtn        = document.getElementById('clearBtn');
+  const ledgerToggle    = document.getElementById('ledgerToggle');
+  const ledgerEl        = document.getElementById('ledger');
+  const syncStatus      = document.getElementById('syncStatus');
+
+  // ---- Helpers (anonymous functions used throughout) -------------------
+
+  // Format a number as currency — assigned as an anonymous arrow function
+  const formatMoney = (value) => {
+    return '$' + Number(value).toFixed(2);
+  };
+
+  // Get or create an account record — anonymous function expression
+  const getAccount = function (name) {
+    if (!accounts[name]) {
+      accounts[name] = { balance: 0, history: [] };
+    }
+    return accounts[name];
+  };
+
+  // Render the current account's balance + feed message to the screen
+  const renderScreen = (message, isError) => {
+    if (!currentAccount) {
+      balanceDisplay.textContent = '$0.00';
+      feed.textContent = message || 'Insert account name to begin.';
+      feed.className = 'feed' + (isError ? ' err' : '');
+      return;
+    }
+    const acct = getAccount(currentAccount);
+    balanceDisplay.textContent = formatMoney(acct.balance);
+    feed.textContent = message || '';
+    feed.className = 'feed' + (isError ? ' err' : '');
+  };
+
+  // Render the ledger / transaction history list for the current account
+  const renderLedger = () => {
+    if (!currentAccount) {
+      ledgerEl.innerHTML = '';
+      return;
+    }
+    const acct = getAccount(currentAccount);
+    ledgerEl.innerHTML = acct.history
+      .slice()
+      .reverse()
+      .map(function (entry) {
+        const sign = entry.type === 'Withdraw' ? '-' : '+';
+        const cls = entry.type === 'Withdraw' ? 'neg' : 'pos';
+        return '<div class="ledger-row">' +
+          '<span>' + entry.type + '</span>' +
+          '<span class="' + cls + '">' + sign + formatMoney(entry.amount) + '</span>' +
+          '</div>';
+      })
+      .join('');
+  };
+
+  // POST a single transaction to the Google Apps Script web app.
+  // Uses an anonymous async function so we can await fetch() inline.
+  // Field names here (name, transactionType, amount, balance) must match
+  // exactly what the Apps Script's doPost(e) reads off data.* on the server.
+  const logToSheet = async (entry) => {
+    if (!scriptURL || scriptURL.indexOf('PASTE_YOUR') === 0) {
+      syncStatus.textContent = 'Sheet URL not configured — running locally only';
+      syncStatus.className = 'sync-status fail';
+      return;
+    }
+    syncStatus.textContent = 'Syncing to sheet…';
+    syncStatus.className = 'sync-status syncing';
+
+    const payload = {
+      name: entry.account,
+      transactionType: entry.type,
+      amount: entry.amount,
+      balance: entry.balance
+    };
+
+    try {
+      await fetch(scriptURL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      // no-cors style apps script responses are opaque, so we optimistically
+      // report success rather than parsing the response
+      syncStatus.textContent = 'Synced ✓ last entry: ' + entry.type + ' ' + formatMoney(entry.amount);
+      syncStatus.className = 'sync-status';
+    } catch (err) {
+      syncStatus.textContent = 'Sync failed — check your connection';
+      syncStatus.className = 'sync-status fail';
+    }
+  };
+
+  // Core transaction handler — shared by deposit & withdraw.
+  // Declared as an anonymous function assigned to a const.
+  const processTransaction = (type) => {
+    const name = accountInput.value.trim();
+    const amount = parseFloat(amountInput.value);
+
+    if (!name) {
+      renderScreen('Enter an account name first.', true);
+      return;
+    }
+    if (isNaN(amount) || amount <= 0) {
+      renderScreen('Enter a valid amount.', true);
+      return;
+    }
+
+    currentAccount = name;
+    const acct = getAccount(name);
+
+    if (type === 'Withdraw' && amount > acct.balance) {
+      renderScreen('Insufficient funds for that withdrawal.', true);
+      return;
+    }
+
+    acct.balance += (type === 'Deposit') ? amount : -amount;
+
+    const entry = {
+      type: type,
+      account: name,
+      amount: amount,
+      balance: acct.balance,
+      note: type === 'Deposit' ? 'Cash added to inventory' : 'Cash dispensed from inventory'
+    };
+
+    acct.history.push(entry);
+    renderScreen(type + ' of ' + formatMoney(amount) + ' complete.');
+    renderLedger();
+    amountInput.value = '';
+
+    logToSheet(entry);
+  };
+
+  // ---- Event wiring (all anonymous callbacks) ---------------------------
+
+  depositBtn.addEventListener('click', function () {
+    processTransaction('Deposit');
+  });
+
+  withdrawBtn.addEventListener('click', function () {
+    processTransaction('Withdraw');
+  });
+
+  clearBtn.addEventListener('click', () => {
+    amountInput.value = '';
+    renderScreen('Cleared.');
+  });
+
+  accountInput.addEventListener('input', () => {
+    currentAccount = accountInput.value.trim() || null;
+    renderScreen();
+    renderLedger();
+  });
+
+  // Quick-amount keypad buttons — note we query all [data-amt] at once
+  document.querySelectorAll('[data-amt]').forEach(function (btn) {
+    btn.addEventListener('click', () => {
+      amountInput.value = btn.getAttribute('data-amt');
+    });
+  });
+
+  ledgerToggle.addEventListener('click', () => {
+    const open = ledgerEl.classList.toggle('open');
+    ledgerToggle.textContent = (open ? '▴ Hide' : '▾ Show') + ' transaction history';
+  });
+
+  // Allow Enter key inside amount field to trigger a deposit by default
+  amountInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      processTransaction('Deposit');
+    }
+  });
+
+  // ---- Initial render ----------------------------------------------------
+  renderScreen();
+})();
+</script>
+
+</body>
+</html>
